@@ -22,6 +22,10 @@ import { airlineOf } from "./airlines.js";
 // (the last hour + a few highlights) instead of the local server's /api.
 const SITE = window.ADSB_SITE || null;
 const LATEST = "latest";
+// Prototype: ?explore on the public site replays any finished day with DuckDB-WASM
+// over per-day Parquet files (explore.js), loaded only when asked for.
+const EXPLORE = Boolean(SITE) && new URLSearchParams(location.search).has("explore");
+let explore = null;
 
 const REF = [-33.9401302, 151.175371]; // feed centre (YSSY)
 const TOWER = [-33.9437, 151.1808];
@@ -1353,12 +1357,15 @@ async function loadDay() {
   showLoading(`Loading ${label} · ${$("rangeSelect").selectedOptions[0].textContent.toLowerCase()}…`);
   let data;
   try {
-    data = await getJson(`/api/replay?date=${encodeURIComponent(date)}${hours ? `&hours=${hours}` : ""}`);
+    data = explore
+      ? await explore.loadDay(date, hours)
+      : await getJson(`/api/replay?date=${encodeURIComponent(date)}${hours ? `&hours=${hours}` : ""}`);
   } catch (err) {
     if (loadId === state.loadId) fail("Couldn't load that day", err.message);
     return;
   }
   if (loadId !== state.loadId) return;
+  if (explore) showExploreStats(date, loadId);
   const tracks = data.legs.map((leg, i) => ({
     ...leg, id: `${leg.hex}-${i}`,
     alt: leg.alt.map((a, k) => (leg.g?.[k] ? 0 : a)),
@@ -1408,9 +1415,54 @@ function windowOption(w, i) {
   return `<option value="${w.start}-${w.end}">${i ? "" : "★ "}${dayFmt.format(a).replace(",", "")} ${hmFmt.format(a)}–${hmFmt.format(b)} · ~${Math.round(w.avg_airborne)} up</option>`;
 }
 
+function fillDates(dates) {
+  $("dateSelect").innerHTML = '<option value="" disabled>Day…</option>' + dates.map((d) => {
+    const label = dayFmt.format(new Date(`${d.date}T12:00:00+10:00`)).replace(",", "");
+    return `<option value="${esc(d.date)}">${esc(label)}</option>`;
+  }).join("");
+  $("dateSelect").value = "";
+}
+
+// Explore mode readout: what the browser just did, and one ad-hoc SQL answer.
+async function showExploreStats(date, loadId) {
+  const t = explore.timings;
+  const line = (extra = "") => {
+    $("exploreStats").textContent = `DuckDB-WASM · init ${t.duckdb_init} ms · query ${t.query} ms (${(t.rows ?? 0).toLocaleString("en-AU")} rows) · build ${t.build} ms${extra}`;
+  };
+  line();
+  try {
+    const s = await explore.dayStats(date);
+    if (loadId !== state.loadId) return;
+    const hour = s.busiestHour != null ? hmFmt.format(new Date(s.busiestHour * 1000)) : "–";
+    line(`\nBusiest hour ${hour} (${s.busiestAircraft} aircraft) · top type ${s.topType ?? "–"} (${s.topTypeAircraft ?? 0}) · ${t.stats} ms`);
+  } catch (err) {
+    line(` · stats failed: ${err.message}`);
+  }
+}
+
+async function bootExplore() {
+  try {
+    explore = await import("./explore.js");
+    explore.init(SITE.data);
+    fillDates(await explore.days());
+  } catch (err) {
+    explore = null;
+    console.warn("explore mode unavailable", err);
+    return;
+  }
+  document.body.classList.add("explore");
+  const stats = document.createElement("div");
+  stats.id = "exploreStats";
+  stats.className = "glass";
+  stats.textContent = "Explore (prototype): pick a day to query it in your browser with DuckDB-WASM";
+  document.body.appendChild(stats);
+  $("rangeSelect").value = "4";
+}
+
 // Public mode: the last hour by default, plus the busiest past stretches.
 async function bootSite() {
   document.body.classList.add("site");
+  if (EXPLORE) await bootExplore();
   let windows = [];
   try {
     ({ windows } = await getJson(`${SITE.data}/sky/highlights.json`));
@@ -1435,11 +1487,7 @@ async function boot() {
   } catch (err) {
     return fail("Couldn't reach the Iceberg table", err.message);
   }
-  $("dateSelect").innerHTML = '<option value="" disabled>Day…</option>' + dates.map((d) => {
-    const label = dayFmt.format(new Date(`${d.date}T12:00:00+10:00`)).replace(",", "");
-    return `<option value="${esc(d.date)}">${esc(label)}</option>`;
-  }).join("");
-  $("dateSelect").value = "";
+  fillDates(dates);
   $("rangeSelect").value = "";
   const sel = $("windowSelect");
   sel.innerHTML = '<option value="" disabled>Busiest stretches…</option>' + windows.map(windowOption).join("");

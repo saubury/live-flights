@@ -244,3 +244,7 @@ body.day #hint, body.day #credit { color: rgba(255, 255, 255, 0.8); text-shadow:
 /* Public mode (config.js sets window.ADSB_SITE): no day picker, no 2D map link. */
 body.site .pick-row, body.site #mapLink { display: none; }
 body.site .pick-row + #windowSelect { margin-top: 10px; }
+
+/* Explore prototype (?explore): day picker back, plus a readout of what DuckDB-WASM did. */
+body.site.explore .pick-row { display: grid; }
+#exploreStats { position: fixed; top: 16px; right: 20px; max-width: 300px; padding: 10px 14px; font-size: 10.5px; line-height: 1.5; white-space: pre-line; color: rgba(170, 205, 230, 0.85); z-index: 5; }
