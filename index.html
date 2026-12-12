@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sydney Skies — ADS-B 3D replay</title>
+<link rel="stylesheet" href="sky.css">
+<script src="config.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="labels"></div>
+  <div id="vignette"></div>
+
+  <header id="brand" class="glass">
+    <div class="brand-title">SYDNEY SKIES</div>
+    <div class="brand-sub">ADS-B replay from Iceberg<span id="mapLink"> · <a href="/">2D map</a></span></div>
+    <div id="clock">--:--:--</div>
+    <div id="clockDate">&nbsp;</div>
+    <div id="counts"><b id="countAir">0</b> airborne <span class="sep">·</span> <b id="countAll">0</b> tracked</div>
+    <div class="pick-row">
+      <select id="dateSelect" title="Replay a whole day"><option value="" disabled selected>Day…</option></select>
+      <select id="rangeSelect" title="How much of the day to replay">
+        <option value="1">Latest hour</option>
+        <option value="4">Latest 4 hours</option>
+        <option value="">Whole day</option>
+      </select>
+    </div>
+    <select id="windowSelect" title="Replay one of the busiest stretches of data"></select>
+  </header>
+
+  <aside id="flights" class="glass">
+    <div class="panel-title"><span id="flightsTitle">Flights in range</span> <span id="flightCount"></span></div>
+    <input id="flightFilter" type="search" placeholder="Search callsign, airline, type, rego…" autocomplete="off" spellcheck="false">
+    <div id="flightList"></div>
+  </aside>
+
+  <nav id="modes" class="glass">
+    <button data-mode="free" class="active" title="Free orbit (1)"><kbd>1</kbd>Overview</button>
+    <button data-mode="chase" title="Fly behind (2)"><kbd>2</kbd>Chase</button>
+    <button data-mode="wing" title="Fly alongside (3)"><kbd>3</kbd>Wingman</button>
+    <button data-mode="orbit" title="Circle the aircraft (4)"><kbd>4</kbd>Orbit</button>
+    <button data-mode="cockpit" title="Pilot's view (5)"><kbd>5</kbd>Cockpit</button>
+    <button data-mode="tower" title="Watch from Sydney tower (6)"><kbd>6</kbd>Tower</button>
+    <span class="divider"></span>
+    <button id="directorBtn" title="Auto-director: tours the busiest flights (D)"><kbd>D</kbd>Director</button>
+  </nav>
+
+  <section id="card" class="glass hidden">
+    <button id="cardClose" title="Deselect (Esc)">×</button>
+    <div class="card-head">
+      <span id="cardFin"></span>
+      <div>
+        <div id="cardFlight">—</div>
+        <div id="cardAirline">&nbsp;</div>
+      </div>
+    </div>
+    <div id="cardDesc"></div>
+    <div class="card-meta"><span id="cardType"></span><span id="cardReg"></span><span id="cardHex"></span><span id="cardSquawk"></span></div>
+    <div class="gauges">
+      <div><label>Altitude</label><b id="gAlt">—</b></div>
+      <div><label>Ground speed</label><b id="gGs">—</b></div>
+      <div><label>Heading</label><b id="gHdg">—</b></div>
+      <div><label>Vertical</label><b id="gVs">—</b></div>
+    </div>
+    <canvas id="profile" width="560" height="120"></canvas>
+    <div class="card-nav"><button id="prevFlight" title="Previous flight (←)">◀ prev</button><button id="nextFlight" title="Next flight (→)">next ▶</button></div>
+  </section>
+
+  <footer id="transport" class="glass">
+    <button id="playBtn" title="Play / pause (Space)">❚❚</button>
+    <div id="timeline">
+      <canvas id="histogram"></canvas>
+      <div id="playhead"></div>
+      <div id="tStart" class="t-label"></div>
+      <div id="tEnd" class="t-label"></div>
+    </div>
+    <div id="speeds">
+      <button data-speed="1">1×</button>
+      <button data-speed="5">5×</button>
+      <button data-speed="10" class="active">10×</button>
+      <button data-speed="30">30×</button>
+      <button data-speed="60">60×</button>
+      <button data-speed="300">300×</button>
+    </div>
+    <div id="toggles">
+      <button id="labelsBtn" class="active" title="Callsign labels (L)">Labels</button>
+      <button id="groundBtn" title="Show parked / taxiing aircraft (G)">Ground</button>
+      <button id="dayBtn" title="Daylight / night (N)">Day</button>
+    </div>
+  </footer>
+
+  <div id="credit">Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community · Positions adsb.fi</div>
+  <div id="hint">drag to look · scroll to zoom · click a plane to fly with it</div>
+
+  <div id="loading">
+    <div class="loader-ring"></div>
+    <div id="loadingText">Finding the busiest stretch of sky…</div>
+    <pre id="loadingDetail"></pre>
+  </div>
+
+<script type="module" src="sky.js"></script>
+</body>
+</html>
